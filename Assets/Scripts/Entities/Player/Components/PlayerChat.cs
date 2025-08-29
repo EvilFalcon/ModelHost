@@ -2,29 +2,28 @@
 using Network.Events;
 using Network.Interfaces;
 using UnityEngine;
+using Zenject;
 
 namespace Entities.Player.Components
 {
     public class PlayerChat : NetworkBehaviour
     {
-        [Header("Chat Settings")] [SerializeField]
-        private int _maxMessageLength = 100;
-        
-        
+        [Header("Chat Settings")] 
+        [SerializeField] private int _maxMessageLength = 100;
         [SerializeField] private float _messageCooldown = 0.5f;
 
         private string _playerName;
         private float _lastMessageTime;
         private IMessageBroker _messageBroker;
-        
-        public void Constructor(IMessageBroker messageBroker)
+
+        [Inject]
+        private void Constructor(IMessageBroker messageBroker)
         {
             _messageBroker = messageBroker;
         }
 
         public override void OnStartClient()
         {
-
             if (string.IsNullOrWhiteSpace(_playerName))
             {
                 if (TryGetComponent<Entities.Player.Components.PlayerData>(out var data))
@@ -34,12 +33,10 @@ namespace Entities.Player.Components
             }
 
             _lastMessageTime = -_messageCooldown;
-            
         }
 
         public bool ValidateMessage(string message)
         {
-
             if (string.IsNullOrEmpty(message))
             {
                 _messageBroker?.Publish(new ChatErrorEvent("Message cannot be empty", 3001));
@@ -69,8 +66,6 @@ namespace Entities.Player.Components
             string formattedMessage = $"{_playerName}: {message}";
 
             CmdBroadcastMessage(formattedMessage);
-            // Убираем отправку ChatMessageSentEvent чтобы избежать дублирования
-             //_messageBroker?.Publish(new ChatMessageSentEvent(formattedMessage));
         }
 
         public void HandleIncomingMessage(string formattedMessage)
@@ -84,7 +79,6 @@ namespace Entities.Player.Components
             if (isServer)
             {
                 RpcReceiveMessage(formattedMessage);
-                _messageBroker?.Publish(new ChatMessageBroadcastEvent(formattedMessage));
             }
         }
 

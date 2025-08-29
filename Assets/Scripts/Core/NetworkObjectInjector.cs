@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using Zenject;
 using Mirror;
@@ -13,16 +12,13 @@ namespace Core
     {
         [SerializeField] private bool injectOnStart = true;
         [SerializeField] private bool injectOnStartLocalPlayer = true;
-        
-        [SerializeField] private List<MonoBehaviour> _injectComponents = new List<MonoBehaviour>();
-        [SerializeField] private List<NetworkBehaviour> _injectNetworkComponents = new List<NetworkBehaviour>();
 
         [Inject] private DiContainer _container;
 
         private void Awake()
         {
-            _container = FindObjectOfType<SceneContext>().Container; 
-            
+            _container = FindObjectOfType<SceneContext>().Container;
+
             if (injectOnStart)
             {
                 InjectDependencies();
@@ -49,7 +45,7 @@ namespace Core
             {
                 // Внедряем зависимости во все компоненты на этом GameObject
                 var components = GetComponents<MonoBehaviour>();
-                
+
                 foreach (var component in components)
                 {
                     if (component != null && component != this)
@@ -57,9 +53,8 @@ namespace Core
                         _container.Inject(component);
                     }
                 }
-                
 
-                Debug.Log($"NetworkObjectInjector: Successfully injected dependencies into {components.Length } components on {gameObject.name}");
+                Debug.Log($"NetworkObjectInjector: Successfully injected dependencies into {components.Length} components on {gameObject.name}");
             }
             catch (System.Exception e)
             {

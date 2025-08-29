@@ -1,19 +1,21 @@
-﻿using System;
-using Network.Services;
+﻿using Network.Services;
 
 namespace Network.Events
 {
     public class NetworkStatusEvent : IMessage
     {
-        public string StatusMessage { get; }
-        public DateTime StatusTime { get; }
-        public bool IsConnected { get; }
-    
-        public NetworkStatusEvent(string statusMessage, bool isConnected = true)
+        public NetworkStatusEvent(string message, bool isConnected)
         {
-            StatusMessage = statusMessage;
-            StatusTime = DateTime.Now;
+            Message = message;
             IsConnected = isConnected;
         }
+
+        public NetworkStatusEvent(string message)
+        {
+            Message = message;
+        }
+        
+        public string Message { get; }
+        public bool IsConnected { get; set; }
     }
 }

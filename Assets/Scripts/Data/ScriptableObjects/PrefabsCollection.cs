@@ -1,4 +1,5 @@
-﻿using Network.Services;
+﻿using Core;
+using Network.Services;
 using UnityEngine;
 
 namespace Data.ScriptableObjects

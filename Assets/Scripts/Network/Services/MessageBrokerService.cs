@@ -16,6 +16,7 @@ namespace Network.Services
                 return;
 
             var messageType = typeof(T);
+
             if (handlers.TryGetValue(messageType, out var delegates))
             {
                 foreach (var handler in delegates.Cast<Action<T>>().ToList())
@@ -35,6 +36,7 @@ namespace Network.Services
         public void Subscribe<T>(Action<T> handler) where T : IMessage
         {
             var messageType = typeof(T);
+
             if (!handlers.ContainsKey(messageType))
             {
                 handlers[messageType] = new List<Delegate>();
@@ -49,9 +51,11 @@ namespace Network.Services
         public void Unsubscribe<T>(Action<T> handler) where T : IMessage
         {
             var messageType = typeof(T);
+
             if (handlers.TryGetValue(messageType, out var delegates))
             {
                 delegates.Remove(handler);
+
                 if (delegates.Count == 0)
                 {
                     handlers.Remove(messageType);

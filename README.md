@@ -1,7 +1,7 @@
 # ModelHost - Многопользовательская сетевая игра
 
 ## Описание
-ModelHost - это многопользовательская сетевая игра, построенная на Unity с использованием Mirror для сетевого взаимодействия и Zenject для внедрения зависимостей.
+ModelHost - это прототип многопользовательской сетевой игры, которая построенная на Unity с использованием Mirror для сетевого взаимодействия и Zenject для внедрения зависимостей.
 
 ## Архитектура
 
@@ -27,7 +27,8 @@ Assets/Scripts/
 Mirror создает игроков напрямую, минуя Zenject, что не позволяет автоматически внедрять зависимости в компоненты игрока.
 
 ### Решение
-Используется `CustomNetworkManager`, который переопределяет методы создания игроков и правильно внедряет зависимости через Zenject.
+Используется `CustomNetworkManager`, который переопределяет методы создания игроков и правильно внедряет зависимости через Zenject. преднозначен для сервера. 
+Для иньекции зависимостей прифабов клиента используйте компонент `NetworkObjectInjector` 
 
 ### Настройка:
 
@@ -47,13 +48,10 @@ Mirror создает игроков напрямую, минуя Zenject, чт�
 
 4. **Добавьте зависимости в компоненты игрока:**
    ```csharp
-   [Inject] private IMessageBroker messageBroker;
-   [Inject] private UIManager uiManager;
-   [Inject] private IPrefabsCollection prefabsCollection;
+   [Inject] private IMessageBroker _messageBroker;
+   [Inject] private UIManager _uiManager;
+   [Inject] private IPrefabsCollection _prefabsCollection;
    ```
-
-### Альтернативное решение
-Если не хотите использовать CustomNetworkManager, можете добавить компонент `NetworkObjectInjector` на префаб игрока для автоматического внедрения зависимостей.
 
 ## Как это работает
 
@@ -63,36 +61,14 @@ Mirror создает игроков напрямую, минуя Zenject, чт�
    ↓
 2. Mirror вызывает CustomNetworkManager.OnServerAddPlayer()
    ↓
-3. CustomNetworkManager создает игрока через _container.InstantiatePrefab()
+3. CustomNetworkManager создает игрока через _container.InstantiatePrefab() 
    ↓
 4. Zenject автоматически внедряет зависимости в PlayerNetworkController
    ↓
 5. Игрок появляется в игре с работающими зависимостями
 ```
 
-### Проверка работы:
-```csharp
-public class PlayerNetworkController : NetworkBehaviour
-{
-    [Inject] private IMessageBroker messageBroker;
-    [Inject] private UIManager uiManager;
-    [Inject] private IPrefabsCollection prefabsCollection;
-    
-    public override void OnStartLocalPlayer()
-    {
-        // Проверяем, что зависимости внедрены
-        Debug.Log($"messageBroker = {messageBroker != null}");
-        Debug.Log($"uiManager = {uiManager != null}");
-        Debug.Log($"prefabsCollection = {prefabsCollection != null}");
-    }
-}
-```
-
 ## Исправленные ошибки
-
-### Mirror Weaver:
-- ✅ Исправлено наследование PlayerAnimation (NetworkBehaviour вместо MonoBehaviour)
-- ✅ Все команды [Command] и [ClientRpc] теперь в правильных классах
 
 ### CustomNetworkManager:
 - ✅ Исправлена сигнатура метода OnServerAddPlayer
@@ -111,7 +87,6 @@ public class PlayerNetworkController : NetworkBehaviour
 - ✅ Движение персонажа
 - ✅ Спавн объектов
 - ✅ Правильное внедрение зависимостей
-- ✅ Чистая архитектура с Zenject
 
 ## Полезные ссылки
 

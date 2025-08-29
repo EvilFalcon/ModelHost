@@ -13,18 +13,12 @@ namespace Network
         
         public override void OnServerAddPlayer(NetworkConnectionToClient conn)
         {
-            // Получаем позицию спавна
             Transform startPos = GetStartPosition();
             Vector3 spawnPosition = startPos != null ? startPos.position : Vector3.zero;
             Quaternion spawnRotation = startPos != null ? startPos.rotation : Quaternion.identity;
-
-            // Создаем игрока через Zenject для правильного внедрения зависимостей
-            GameObject player = _container.InstantiatePrefab(playerPrefab, spawnPosition, spawnRotation, null);
             
-            // Дополнительно внедряем зависимости в компоненты игрока
+            GameObject player = _container.InstantiatePrefab(playerPrefab, spawnPosition, spawnRotation, null);
             InjectPlayerDependencies(player);
-
-            // Добавляем игрока к соединению
             NetworkServer.AddPlayerForConnection(conn, player);
         }
         
@@ -38,7 +32,6 @@ namespace Network
 
             try
             {
-                // Внедряем зависимости во все компоненты игрока
                 var components = player.GetComponents<MonoBehaviour>();
                 
                 foreach (var component in components)

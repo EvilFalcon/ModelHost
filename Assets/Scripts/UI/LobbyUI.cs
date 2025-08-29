@@ -1,102 +1,75 @@
-﻿using Network.Events;
-using Network.Interfaces;
+﻿using Network.Interfaces;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
 
-public class LobbyUI : MonoBehaviour
+namespace UI
 {
-    [Header("UI Elements")]
-    [SerializeField] private Button hostButton;
-    [SerializeField] private Button clientButton;
-    [SerializeField] private Button quitButton;
-    [SerializeField] private TMP_InputField nicknameInput;
-
-    public System.Action OnHostButtonClick;
-    public System.Action OnClientButtonClick;
-
-    private IMessageBroker _messageBroker;
-    private int _currentPlayers;
-    private int _maxPlayers = 4;
-
-    public void Initialize(IMessageBroker messageBroker)
+    public class LobbyUI : MonoBehaviour
     {
-        _messageBroker = messageBroker;
+        //TODO: More seems like a god-class, there is so much ways to refactor this, and this impl allowed ONLY for prototype
+        //TODO: Only prototyping in real-world needed VC-system   
         
-        SetupUI();
-    }
+        [Header("UI Elements")]
+        [SerializeField] private Button _hostButton;
+        [SerializeField] private Button _clientButton;
+        [SerializeField] private Button _quitButton;
+        [SerializeField] private TMP_InputField _nicknameInput;
 
-    private void SetupUI()
-    {
-        if (hostButton != null)
-            hostButton.onClick.AddListener(() => OnHostButtonClick?.Invoke());
-        if (clientButton != null)
-            clientButton.onClick.AddListener(() => OnClientButtonClick?.Invoke());
-        if (quitButton != null)
-            quitButton.onClick.AddListener(QuitGame);
-        
-        // Загрузка и сохранение ника (если поле присвоено в инспекторе)
-        if (nicknameInput != null)
+        public System.Action OnHostButtonClick;
+        public System.Action OnClientButtonClick;
+
+        private IMessageBroker _messageBroker;
+        private int _currentPlayers;
+        private int _maxPlayers = 4;
+
+        public void Initialize(IMessageBroker messageBroker)
         {
-            nicknameInput.text = PlayerPrefs.GetString("PlayerNick", string.Empty);
-            nicknameInput.onEndEdit.AddListener(SaveNickname);
+            _messageBroker = messageBroker;
+
+            SetupUI();
         }
 
-        // Add keyboard navigation
-        if (hostButton != null)
-            hostButton.onClick.AddListener(() => Debug.Log("Host game started"));
-        if (clientButton != null)
-            clientButton.onClick.AddListener(() => Debug.Log("Client mode selected"));
-    }
-
-    private void RegisterEventHandlers()
-    {
-        if (_messageBroker == null)
+        private void SetupUI()
         {
-            Debug.LogError("LobbyUI: _messageBroker is null in RegisterEventHandlers");
-            return;
-        }
-        
-    }
+            _hostButton.onClick.AddListener(() => OnHostButtonClick?.Invoke());
+            _clientButton.onClick.AddListener(() => OnClientButtonClick?.Invoke());
+            _quitButton.onClick.AddListener(QuitGame);
 
-    private void QuitGame()
-    {
+            if (_nicknameInput != null)
+            {
+                _nicknameInput.text = PlayerPrefs.GetString("PlayerNick", string.Empty);
+                _nicknameInput.onEndEdit.AddListener(SaveNickname);
+            }
+
+            if (_hostButton != null)
+                _hostButton.onClick.AddListener(() => Debug.Log("Host game started"));
+            if (_clientButton != null)
+                _clientButton.onClick.AddListener(() => Debug.Log("Client mode selected"));
+        }
+
+        private void QuitGame()
+        {
 #if UNITY_EDITOR
-        UnityEditor.EditorApplication.isPlaying = false;
+            UnityEditor.EditorApplication.isPlaying = false;
 #else
         Application.Quit();
 #endif
-    }
-
-    public void SetInteractable(bool interactable)
-    {
-        if (hostButton != null)
-            hostButton.interactable = interactable && _currentPlayers < _maxPlayers;
-        if (clientButton != null)
-            clientButton.interactable = interactable && _currentPlayers < _maxPlayers;
-        if (quitButton != null)
-            quitButton.interactable = interactable;
-    }
-
-    private void OnDestroy()
-    {
-        // Cleanup button events
-        if (hostButton != null)
-            hostButton.onClick.RemoveAllListeners();
-        if (clientButton != null)
-            clientButton.onClick.RemoveAllListeners();
-        if (quitButton != null)
-            quitButton.onClick.RemoveAllListeners();
-        if (nicknameInput != null)
-        {
-            nicknameInput.onEndEdit.RemoveAllListeners();
         }
-    }
 
-    private void SaveNickname(string value)
-    {
-        var nameToStore = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
-        PlayerPrefs.SetString("PlayerNick", nameToStore);
-        PlayerPrefs.Save();
+        private void OnDestroy()
+        {
+            _hostButton.onClick.RemoveAllListeners();
+            _clientButton.onClick.RemoveAllListeners();
+            _quitButton.onClick.RemoveAllListeners();
+            _nicknameInput.onEndEdit.RemoveAllListeners();
+        }
+
+        private void SaveNickname(string value)
+        {
+            var nameToStore = string.IsNullOrWhiteSpace(value) ? string.Empty : value.Trim();
+            PlayerPrefs.SetString("PlayerNick", nameToStore);
+            PlayerPrefs.Save();
+        }
     }
 }

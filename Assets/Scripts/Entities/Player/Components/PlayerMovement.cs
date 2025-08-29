@@ -5,13 +5,11 @@ namespace Entities.Player.Components
 {
     public class PlayerMovement : MonoBehaviour
     {
-        [Header("Movement Settings")] 
+        [Header("Movement Settings")]
         [SerializeField] private float _movementSpeed = 5.0f;
         [SerializeField] private float _sprintMultiplier = 1.5f;
         [SerializeField] private float _acceleration = 12f;
         [SerializeField] private Transform _cameraTransform;
-
-        [Header("Minecraft-style Settings")]
         [SerializeField] private float _gravityMultiplier = 2.0f;
 
         private CharacterController _characterController;
@@ -30,6 +28,7 @@ namespace Entities.Player.Components
             if (_isInitialized) return;
 
             _characterController = GetComponent<CharacterController>();
+
             if (_characterController == null)
             {
                 Debug.LogError("PlayerMovement: CharacterController not found!");
@@ -37,6 +36,7 @@ namespace Entities.Player.Components
             }
 
             _gravity = GameConstants.Player.DEFAULT_GRAVITY * _gravityMultiplier;
+
             _isInitialized = true;
 
             Debug.Log("PlayerMovement initialized successfully");
@@ -59,7 +59,6 @@ namespace Entities.Player.Components
             Vector3 input = new Vector3(inputX, 0f, inputZ);
             if (input.sqrMagnitude > 1f) input.Normalize();
 
-            // Minecraft-style: движение относительно камеры
             Vector3 camForward = Vector3.forward;
             Vector3 camRight = Vector3.right;
 
@@ -73,7 +72,6 @@ namespace Entities.Player.Components
                 camRight.Normalize();
             }
 
-            // Движение в направлении камеры
             Vector3 desiredMove = camForward * input.z + camRight * input.x;
             float speed = _movementSpeed * (Input.GetKey(KeyCode.LeftShift) ? _sprintMultiplier : 1f);
             Vector3 targetVelocity = desiredMove * speed;
@@ -85,9 +83,6 @@ namespace Entities.Player.Components
             );
 
             _characterController.Move(_currentHorizontalVelocity * Time.deltaTime);
-
-            // Minecraft-style: персонаж НЕ поворачивается в направлении движения
-            // Поворот происходит только через камеру
         }
 
         private void ApplyGravity()
@@ -102,22 +97,7 @@ namespace Entities.Player.Components
 
         public bool IsMoving()
         {
-            // Проверяем текущую горизонтальную скорость
             return _currentHorizontalVelocity.magnitude > 0.1f;
-        }
-
-        // Альтернативный метод для проверки ввода
-        public bool HasInput()
-        {
-            float horizontal = Input.GetAxis(GameConstants.Input.HORIZONTAL_AXIS);
-            float vertical = Input.GetAxis(GameConstants.Input.VERTICAL_AXIS);
-            return new Vector3(horizontal, 0, vertical).magnitude > 0.1f;
-        }
-
-        // Метод для получения направления движения (для анимации)
-        public Vector3 GetMovementDirection()
-        {
-            return _currentHorizontalVelocity.normalized;
         }
     }
 }

@@ -1,69 +1,68 @@
-﻿using Data.Constants;
+﻿using System;
 using Network.Events;
 using Network.Interfaces;
-using Network.Services;
+using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
-using TMPro;
+using Zenject;
 
 public class ConnectionUI : MonoBehaviour
 {
-    [Header("UI Elements")] 
-    [SerializeField] private TMP_InputField addressInput;
-    [SerializeField] private TMP_InputField portInput;
-    [SerializeField] private Button connectButton;
-    [SerializeField] private Button backButton;
-    [SerializeField] private TMP_Text statusText;
-    [SerializeField] private GameObject connectionErrorPanel;
+    //TODO: More seems like a god-class, there is so much ways to refactor this, and this impl allowed ONLY for prototype
+    //TODO: Only prototyping in real-world needed VC-system
+    [Header("UI Elements")]
+    [SerializeField] private TMP_InputField _addressInput;
+    [SerializeField] private TMP_InputField _portInput;
+    [SerializeField] private Button _connectButton;
+    [SerializeField] private Button _backButton;
 
-    public System.Action<string> OnConnectButtonClick;
-    public System.Action OnBackButtonClick;
+    public event Action<string> OnConnectButtonClick;
+    public event Action OnBackButtonClick;
 
     private IMessageBroker _messageBroker;
+    private INetworkConfig _networkConfig;
 
-    public void Initialize(IMessageBroker messageBroker)
+    [Inject]
+    public void Construct(IMessageBroker messageBroker, INetworkConfig networkConfig)
     {
         _messageBroker = messageBroker;
-
+        _networkConfig = networkConfig;
         SetupUI();
         LoadSavedSettings();
         RegisterEventHandlers();
-
-        UpdateStatus("Enter server details");
     }
 
     private void SetupUI()
     {
-        connectButton.onClick.AddListener(OnConnectClick);
-        backButton.onClick.AddListener(() => OnBackButtonClick?.Invoke());
+        _connectButton.onClick.AddListener(OnConnectClick);
+        _backButton.onClick.AddListener(() => OnBackButtonClick?.Invoke());
 
-        addressInput.onValueChanged.AddListener(OnAddressChanged);
-        portInput.onValueChanged.AddListener(OnPortChanged);
+        _addressInput.onValueChanged.AddListener(OnAddressChanged);
+        _portInput.onValueChanged.AddListener(OnPortChanged);
 
-        addressInput.onSubmit.AddListener(_ => OnConnectClick());
-        portInput.onSubmit.AddListener(_ => OnConnectClick());
+        _addressInput.onSubmit.AddListener(_ => OnConnectClick());
+        _portInput.onSubmit.AddListener(_ => OnConnectClick());
 
         // Set default values
-        portInput.text = NetworkConstants.DEFAULT_PORT.ToString();
+        _portInput.text = _networkConfig.ServerPort.ToString();
     }
 
     private void LoadSavedSettings()
     {
-        addressInput.text = PlayerPrefs.GetString("LastServerAddress", NetworkConstants.DEFAULT_ADDRESS);
-        portInput.text = PlayerPrefs.GetString("LastServerPort", NetworkConstants.DEFAULT_PORT.ToString());
+        _addressInput.text = PlayerPrefs.GetString("LastServerAddress", _networkConfig.ServerAddress);
+        _portInput.text = PlayerPrefs.GetString("LastServerPort", _networkConfig.ServerPort.ToString());
     }
 
     private void SaveSettings()
     {
-        PlayerPrefs.SetString("LastServerAddress", addressInput.text);
-        PlayerPrefs.SetString("LastServerPort", portInput.text);
+        PlayerPrefs.SetString("LastServerAddress", _addressInput.text);
+        PlayerPrefs.SetString("LastServerPort", _portInput.text);
         PlayerPrefs.Save();
     }
 
     private void RegisterEventHandlers()
     {
         _messageBroker.Subscribe<NetworkErrorEvent>(OnNetworkError);
-        _messageBroker.Subscribe<NetworkStatusEvent>(OnNetworkStatus);
     }
 
     private void OnConnectClick()
@@ -71,22 +70,20 @@ public class ConnectionUI : MonoBehaviour
         if (ValidateInput())
         {
             SaveSettings();
-            string fullAddress = $"{addressInput.text}:{portInput.text}";
+            string fullAddress = $"{_addressInput.text}:{_portInput.text}";
             OnConnectButtonClick?.Invoke(fullAddress);
         }
     }
 
     private bool ValidateInput()
     {
-        if (string.IsNullOrEmpty(addressInput.text))
+        if (string.IsNullOrEmpty(_addressInput.text))
         {
-            ShowError("Please enter server address");
             return false;
         }
 
-        if (!int.TryParse(portInput.text, out int port) || port <= 0 || port > 65535)
+        if (!int.TryParse(_portInput.text, out int port) || port <= 0 || port > 65535)
         {
-            ShowError("Invalid port number");
             return false;
         }
 
@@ -95,72 +92,31 @@ public class ConnectionUI : MonoBehaviour
 
     private void OnAddressChanged(string value)
     {
-        connectButton.interactable = !string.IsNullOrEmpty(value);
+        _connectButton.interactable = !string.IsNullOrEmpty(value);
     }
 
     private void OnPortChanged(string value)
     {
-        connectButton.interactable = int.TryParse(value, out int port) && port > 0;
+        _connectButton.interactable = int.TryParse(value, out int port) && port > 0;
     }
 
     private void OnNetworkError(NetworkErrorEvent e)
     {
-        ShowError(e.ErrorMessage);
-        connectionErrorPanel.SetActive(true);
-        connectButton.interactable = true;
+        _connectButton.interactable = true;
     }
 
-    private void OnNetworkStatus(NetworkStatusEvent e)
-    {
-        UpdateStatus(e.StatusMessage);
-
-        if (e.IsConnected)
-        {
-            connectButton.interactable = false;
-        }
-    }
-
-    public void UpdateStatus(string message)
-    {
-        if (statusText != null)
-            statusText.text = message;
-    }
-
-    public void ShowError(string errorMessage)
-    {
-        UpdateStatus($"Error: {errorMessage}");
-        connectionErrorPanel.SetActive(true);
-
-        // Auto-hide error after 3 seconds
-        CancelInvoke(nameof(HideError));
-        Invoke(nameof(HideError), 3f);
-    }
-
-    private void HideError()
-    {
-        connectionErrorPanel.SetActive(false);
-    }
-
-    public void SetInteractable(bool interactable)
-    {
-        addressInput.interactable = interactable;
-        portInput.interactable = interactable;
-        connectButton.interactable = interactable && ValidateInput();
-        backButton.interactable = interactable;
-    }
+    
 
     private void OnDestroy()
     {
         if (_messageBroker != null)
         {
             _messageBroker.Unsubscribe<NetworkErrorEvent>(OnNetworkError);
-            _messageBroker.Unsubscribe<NetworkStatusEvent>(OnNetworkStatus);
         }
-
-        // Cleanup UI events
-        addressInput.onValueChanged.RemoveAllListeners();
-        portInput.onValueChanged.RemoveAllListeners();
-        connectButton.onClick.RemoveAllListeners();
-        backButton.onClick.RemoveAllListeners();
+        
+        _addressInput.onValueChanged.RemoveAllListeners();
+        _portInput.onValueChanged.RemoveAllListeners();
+        _connectButton.onClick.RemoveAllListeners();
+        _backButton.onClick.RemoveAllListeners();
     }
 }

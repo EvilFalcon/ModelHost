@@ -54,7 +54,6 @@ namespace Network.Services
             _networkManager.networkAddress = _networkConfig.ServerAddress;
             _networkManager.maxConnections = _networkConfig.MaxConnections;
             
-            // Проверяем, используем ли мы CustomNetworkManager
             if (NetworkManager.singleton is CustomNetworkManager customManager)
             {
                 Debug.Log("Using CustomNetworkManager for proper dependency injection");
@@ -64,9 +63,8 @@ namespace Network.Services
                 Debug.LogWarning("Consider using CustomNetworkManager for proper dependency injection in Mirror-created objects");
             }
             
-            // Устанавливаем playerPrefab
             _networkManager.playerPrefab = _prefabsCollection.PlayerPrefab;
-            
+
             return true;
         }
 
@@ -89,6 +87,7 @@ namespace Network.Services
                 {
                     throw new InvalidOperationException("NetworkManager.singleton is null");
                 }
+
                 NetworkManager.singleton.StartHost();
                 _messageBroker.Publish(new NetworkStatusEvent("Host started", true));
             }
@@ -106,10 +105,10 @@ namespace Network.Services
                 {
                     throw new InvalidOperationException("NetworkManager.singleton is null");
                 }
+
                 ApplyAddressAndPort(address);
                 Debug.Log($"Connecting to {NetworkManager.singleton.networkAddress} using transport {Transport.active?.GetType().Name}");
                 NetworkManager.singleton.StartClient();
-                // Покажем игровой UI сразу после старта клиента
                 _messageBroker.Publish(new NetworkStatusEvent("Client started", true));
             }
             catch (Exception e)
@@ -124,8 +123,7 @@ namespace Network.Services
             {
                 address = _networkConfig.ServerAddress;
             }
-
-            // Parse address:port format
+            
             string[] parts = address.Split(':');
             string host = parts[0];
             int port = parts.Length > 1 ? int.Parse(parts[1]) : _networkConfig.ServerPort;
@@ -137,6 +135,7 @@ namespace Network.Services
         private void SetTransportPort(int port)
         {
             var transport = Transport.active;
+
             if (transport == null)
             {
                 Debug.LogWarning("No active transport found");
@@ -144,9 +143,9 @@ namespace Network.Services
             }
 
             var type = transport.GetType();
-
-            // Try field "Port" (e.g., Telepathy)
+            
             var fieldUpper = type.GetField("Port");
+
             if (fieldUpper != null)
             {
                 try
@@ -158,8 +157,7 @@ namespace Network.Services
                 {
                 }
             }
-
-            // Try field "port" (e.g., Telepathy)
+            
             var fieldLower = type.GetField("port");
 
             if (fieldLower != null)
@@ -185,6 +183,7 @@ namespace Network.Services
                 {
                     throw new InvalidOperationException("NetworkManager.singleton is null");
                 }
+
                 NetworkManager.singleton.StartServer();
                 _messageBroker.Publish(new NetworkStatusEvent("Server started"));
             }
@@ -235,8 +234,7 @@ namespace Network.Services
                 _messageBroker?.Publish(new NetworkErrorEvent("Player chat component not found", 2005));
                 return;
             }
-
-            // Используем единую валидацию/кулдаун PlayerChat
+            
             playerChat.HandleOutgoingMessage(message);
         }
     }

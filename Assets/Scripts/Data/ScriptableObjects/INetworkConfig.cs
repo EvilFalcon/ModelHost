@@ -9,4 +9,5 @@ public interface INetworkConfig
     GameObject[] SpawnablePrefabs { get; }
     int MaxChatMessageLength { get; }
     float MessageCooldown { get; }
+    int MaxPlayerNameLength { get; }
 }

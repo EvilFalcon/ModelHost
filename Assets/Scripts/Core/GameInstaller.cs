@@ -10,18 +10,16 @@ namespace Core
 {
     public class GameInstaller : MonoInstaller
     {
-        [Header("Scriptable Objects")]
-        [SerializeField] private NetworkConfig _networkConfig;
+        [Header("Scriptable Objects")] [SerializeField]
+        private NetworkConfig _networkConfig;
+
         [SerializeField] private PrefabsCollection _prefabsCollection;
 
-        [Header("Services")]
-        [SerializeField] private NetworkManagerService _networkManagerService;
+        [Header("Services")] [SerializeField] private NetworkManagerService _networkManagerService;
 
-        [Header("Network")]
-        [SerializeField] private CustomNetworkManager _customNetworkManager;
+        [Header("Network")] [SerializeField] private CustomNetworkManager _customNetworkManager;
 
-        [Header("UI")]
-        [SerializeField] private UIManager _uiManager;
+        [Header("UI")] [SerializeField] private UIManager _uiManager;
 
         public override void InstallBindings()
         {
@@ -31,7 +29,7 @@ namespace Core
 
             // Регистрируем сервисы
             Container.Bind<INetworkManager>().FromInstance(_networkManagerService).AsSingle();
-            
+
             // Регистрируем MessageBrokerService как IMessageBroker
             Container.Bind<IMessageBroker>().To<MessageBrokerService>().AsSingle();
 

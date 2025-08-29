@@ -6,16 +6,17 @@ using Zenject;
 namespace UI
 {
     public class UIManager : MonoBehaviour
-    {
-        [Header("UI References")] [SerializeField]
-        private LobbyUI lobbyUI;
-
-        [SerializeField] private ConnectionUI connectionUI;
-        [SerializeField] private ChatUI chatUI;
+    {//TODO: More seems like a god-class, there is so much ways to refactor this, and this impl allowed ONLY for prototype
+         //TODO: Only prototyping in real-world needed VC-system
+        [Header("UI References")]
+        [SerializeField] private LobbyUI _lobbyUI;
+        [SerializeField] private ConnectionUI _connectionUI;
+        [SerializeField] private ChatUI _chatUI;
+        [SerializeField] private Camera _cameraUI;
 
         private IMessageBroker _messageBroker;
         private INetworkManager _networkManager;
-        public bool IsChatInputActive => chatUI != null && chatUI.IsChatInputActive;
+        public bool IsChatInputActive => _chatUI != null && _chatUI.IsChatInputActive;
 
         [Inject]
         private void Construct(IMessageBroker messageBroker, INetworkManager networkManager)
@@ -32,19 +33,18 @@ namespace UI
 
         private void InitializeUIComponents()
         {
-            lobbyUI.Initialize(_messageBroker);
-            connectionUI.Initialize(_messageBroker);
-            chatUI.Initialize(_messageBroker);
+            _lobbyUI.Initialize(_messageBroker);
+            _chatUI.Initialize(_messageBroker);
+            _cameraUI.gameObject.SetActive(true);
 
-            lobbyUI.OnHostButtonClick += StartHost;
-            lobbyUI.OnClientButtonClick += ShowConnectionUI;
-            connectionUI.OnConnectButtonClick += StartClient;
-            connectionUI.OnBackButtonClick += ShowLobbyUI;
+            _lobbyUI.OnHostButtonClick += StartHost;
+            _lobbyUI.OnClientButtonClick += ShowConnectionUI;
+            _connectionUI.OnConnectButtonClick += StartClient;
+            _connectionUI.OnBackButtonClick += ShowLobbyUI;
         }
 
         private void RegisterEventHandlers()
         {
-            _messageBroker.Subscribe<NetworkStatusEvent>(OnNetworkStatus);
             _messageBroker.Subscribe<NetworkErrorEvent>(OnNetworkError);
             _messageBroker.Subscribe<PlayerConnectedEvent>(OnPlayerConnected);
         }
@@ -64,29 +64,31 @@ namespace UI
         private void ShowLobbyUI()
         {
             HideAllUI();
-            lobbyUI.gameObject.SetActive(true);
+            _cameraUI.gameObject.SetActive(true);
+            _lobbyUI.gameObject.SetActive(true);
         }
 
         private void ShowConnectionUI()
         {
             HideAllUI();
-            connectionUI.gameObject.SetActive(true);
+            _cameraUI.gameObject.SetActive(true);
+            _connectionUI.gameObject.SetActive(true);
         }
 
         private void ShowGameUI()
         {
             HideAllUI();
-            chatUI.gameObject.SetActive(true);
+            _chatUI.gameObject.SetActive(true);
         }
 
         private void HideAllUI()
         {
-            lobbyUI.gameObject.SetActive(false);
-            connectionUI.gameObject.SetActive(false);
-            chatUI.gameObject.SetActive(false);
+            _cameraUI.gameObject.SetActive(false);
+            _lobbyUI.gameObject.SetActive(false);
+            _connectionUI.gameObject.SetActive(false);
+            _chatUI.gameObject.SetActive(false);
         }
 
-        // Event Handlers
         private void OnNetworkStatus(NetworkStatusEvent e)
         {
             if (e.IsConnected)
@@ -102,31 +104,27 @@ namespace UI
 
         private void OnPlayerConnected(PlayerConnectedEvent e)
         {
-            chatUI.AddSystemMessage($"Player {e.PlayerName} connected");
+            _chatUI.AddSystemMessage($"Player {e.PlayerName} connected");
         }
-
-        // Chat messages обрабатывает сам ChatUI через подписку на IMessageBroker
 
         private void Update()
         {
-            // Handle UI input
-            if (Input.GetKeyDown(KeyCode.Return) && chatUI.gameObject.activeInHierarchy)
+            if (Input.GetKeyDown(KeyCode.Return) && _chatUI.gameObject.activeInHierarchy)
             {
-                chatUI.ToggleChatInput();
+                _chatUI.ToggleChatInput(false);
             }
 
-            if (Input.GetKeyDown(KeyCode.Escape))
+            if (!Input.GetKeyDown(KeyCode.Escape))
+                return;
+
+            if (_chatUI.IsChatInputActive)
             {
-                if (chatUI.IsChatInputActive)
-                {
-                    chatUI.ToggleChatInput(false);
-                }
-                else
-                {
-                    // Show pause menu or disconnect
-                    _networkManager.Shutdown();
-                    ShowLobbyUI();
-                }
+                _chatUI.ToggleChatInput(false);
+            }
+            else
+            {
+                _networkManager.Shutdown();
+                ShowLobbyUI();
             }
         }
 
@@ -139,18 +137,17 @@ namespace UI
                 _messageBroker.Unsubscribe<PlayerConnectedEvent>(OnPlayerConnected);
             }
 
-            // Cleanup events
-            if (lobbyUI != null)
+            if (_lobbyUI != null)
             {
-                lobbyUI.OnHostButtonClick -= StartHost;
-                lobbyUI.OnClientButtonClick -= ShowConnectionUI;
+                _lobbyUI.OnHostButtonClick -= StartHost;
+                _lobbyUI.OnClientButtonClick -= ShowConnectionUI;
             }
 
-            if (connectionUI != null)
-            {
-                connectionUI.OnConnectButtonClick -= StartClient;
-                connectionUI.OnBackButtonClick -= ShowLobbyUI;
-            }
+            if (_connectionUI == null)
+                return;
+
+            _connectionUI.OnConnectButtonClick -= StartClient;
+            _connectionUI.OnBackButtonClick -= ShowLobbyUI;
         }
     }
 }

@@ -4,10 +4,10 @@ using UnityEngine;
 
 public class PlayerAnimation : NetworkBehaviour
 {
-    [Header("Animation References")]
-    [SerializeField] private PlayerMovement _playerMovement;
+    [Header("Animation References")] [SerializeField]
+    private PlayerMovement _playerMovement;
+
     [SerializeField] private Animator _animator;
-    [SerializeField] private string _runParameter = "IsRunning";
 
     private float _lastSyncTime;
     private bool _currentMovementState;
@@ -15,7 +15,7 @@ public class PlayerAnimation : NetworkBehaviour
 
     public void UpdateAnimationState()
     {
-        if ( _playerMovement == null || _animator == null)
+        if (_playerMovement == null || _animator == null)
             return;
 
         UpdateLocalAnimations();
@@ -25,14 +25,14 @@ public class PlayerAnimation : NetworkBehaviour
     private void UpdateLocalAnimations()
     {
         bool isMoving = _playerMovement.IsMoving();
-        
+
         // Обновляем анимацию только если состояние изменилось
         if (_currentMovementState != isMoving)
         {
-            _animator.SetBool(_runParameter, isMoving);
+            _animator.SetBool(GameConstants.Animation.RUN_PARAMETER, isMoving);
             _currentMovementState = isMoving;
-            
-            Debug.Log($"Animation state changed: {_runParameter} = {isMoving}");
+
+            Debug.Log($"Animation state changed: {GameConstants.Animation.RUN_PARAMETER} = {isMoving}");
         }
     }
 
@@ -45,7 +45,7 @@ public class PlayerAnimation : NetworkBehaviour
             {
                 CmdSyncAnimationState(_currentMovementState);
             }
-            
+
             _lastSyncTime = Time.time;
         }
     }
@@ -61,16 +61,8 @@ public class PlayerAnimation : NetworkBehaviour
     {
         if (!isLocalPlayer && _animator != null)
         {
-            _animator.SetBool(_runParameter, isMoving);
-            Debug.Log($"Remote animation updated: {_runParameter} = {isMoving}");
+            _animator.SetBool(GameConstants.Animation.RUN_PARAMETER, isMoving);
+            Debug.Log($"Remote animation updated: {GameConstants.Animation.RUN_PARAMETER} = {isMoving}");
         }
-    }
-
-    // Метод для принудительного обновления анимации
-    public void ForceUpdateAnimation()
-    {
-        if (!_isInitialized) return;
-        
-        UpdateLocalAnimations();
     }
 }

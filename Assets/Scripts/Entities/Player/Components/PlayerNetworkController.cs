@@ -9,14 +9,13 @@ namespace Entities.Player.Components
 {
     public class PlayerNetworkController : NetworkBehaviour
     {
-        [Header("Dependencies")] [SerializeField]
-        private PlayerMovement movement;
-
+        [Header("Dependencies")]
+        [SerializeField] private PlayerMovement movement;
         [SerializeField] private PlayerAnimation animation;
-        [SerializeField] private PlayerChat chat;
-        [SerializeField] private PlayerData data;
-        [SerializeField] private PlayerCameraController cameraController;
-        
+        [SerializeField] private PlayerChat _chat;
+        [SerializeField] private PlayerData _data;
+        [SerializeField] private PlayerCameraController _cameraController;
+
         private string _playerName;
         private UIManager _uiManager;
         private IPrefabsCollection _prefabsCollection;
@@ -26,12 +25,10 @@ namespace Entities.Player.Components
         {
             _uiManager = uiManager;
             _prefabsCollection = prefabsCollection;
-            chat.Constructor(messageBroker);
         }
 
         public override void OnStartLocalPlayer()
         {
-            // Resolve nickname (stored or random)
             string savedName = PlayerPrefs.GetString("PlayerNick", string.Empty);
 
             if (string.IsNullOrWhiteSpace(savedName))
@@ -44,41 +41,37 @@ namespace Entities.Player.Components
             _playerName = savedName;
             CmdSetNickname(savedName);
 
-            // Настраиваем камеру для движения в Minecraft-стиле
             SetupMinecraftStyleCamera();
         }
 
         private void SetupMinecraftStyleCamera()
         {
-            if (cameraController == null)
+            if (_cameraController == null)
             {
-                cameraController = GetComponent<PlayerCameraController>();
+                _cameraController = GetComponent<PlayerCameraController>();
             }
 
-            if (movement != null && cameraController != null)
+            if (movement == null || _cameraController == null)
+                return;
+
+            var cameraTransform = _cameraController.CameraTransform;
+
+            if (cameraTransform == null)
+                return;
+
+            var field = typeof(PlayerMovement).GetField("_cameraTransform",
+                System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+
+            if (field != null)
             {
-                // Передаем камеру в PlayerMovement для правильного движения
-                var cameraTransform = cameraController.CameraTransform;
-
-                if (cameraTransform != null)
-                {
-                    // Используем reflection для установки приватного поля _cameraTransform
-                    var field = typeof(PlayerMovement).GetField("_cameraTransform",
-                        System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
-
-                    if (field != null)
-                    {
-                        field.SetValue(movement, cameraTransform);
-                    }
-                }
+                field.SetValue(movement, cameraTransform);
             }
         }
 
         [Command]
         public void CmdSendChatMessage(string message)
         {
-            // Форматирование и рассылка выполняются на сервере
-            string senderName = data != null ? data.GetPlayerName() : _playerName;
+            string senderName = _data != null ? _data.GetPlayerName() : _playerName;
             if (string.IsNullOrWhiteSpace(senderName)) senderName = "Player";
 
             string formatted = $"{senderName}: {message}";
@@ -90,7 +83,7 @@ namespace Entities.Player.Components
         public void RpcReceiveChatMessage(string formattedMessage)
         {
             Debug.Log($"[Client RpcReceiveChatMessage] Received: {formattedMessage}");
-            chat.HandleIncomingMessage(formattedMessage);
+            _chat.HandleIncomingMessage(formattedMessage);
         }
 
         [Command]
@@ -98,26 +91,23 @@ namespace Entities.Player.Components
         {
             if (string.IsNullOrWhiteSpace(name)) return;
 
-            data.SetPlayerName(name);
+            _data.SetPlayerName(name);
         }
 
         private void Update()
         {
             if (!isLocalPlayer) return;
 
-            // Проверяем, не заблокирован ли курсор (для чата)
-
             movement.HandleMovementInput();
             animation.UpdateAnimationState();
 
             bool uiTyping = _uiManager != null && _uiManager.IsChatInputActive;
-
-            // Обрабатываем ввод только если курсор не заблокирован или открыт чат
+            
             if (!uiTyping && Input.GetKeyDown(KeyCode.Space))
             {
                 string payload = $"Привет от {_playerName}";
 
-                if (chat == null || chat.ValidateMessage(payload))
+                if (_chat == null || _chat.ValidateMessage(payload))
                 {
                     Debug.Log($"[Client] Send Space payload: {payload}");
                     CmdSendChatMessage(payload);

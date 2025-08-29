@@ -8,19 +8,15 @@ namespace Entities.Player.Components
     {
         [Header("3D Name (optional)")]
         [SerializeField] private TextMeshPro _nameText3D;
-
         [Header("UI Name (optional)")]
         [SerializeField] private TextMeshProUGUI _nameTextUI;
         [SerializeField] private RectTransform _uiTransform;
-
         [Header("Follow Target")]
         [SerializeField] private Transform _followTarget;
         [SerializeField] private Vector3 _worldOffset = new Vector3(0, 2f, 0);
-
         [Header("Options")]
         [SerializeField] private bool _hideForLocalPlayer = false;
         [SerializeField] private float _maxVisibleDistance = 100f;
-
         [SerializeField] private PlayerData _playerData;
 
         private Camera _mainCamera;
@@ -66,19 +62,17 @@ namespace Entities.Player.Components
 
             float distance = Vector3.Distance(_mainCamera.transform.position, _followTarget.position);
             bool visibleByDistance = distance <= _maxVisibleDistance;
-
-            // UI (screen-space) mode
+            
             if (_nameTextUI != null && _uiTransform != null)
             {
-                Vector3 worldPos = _followTarget.position + _worldOffset;
-                Vector3 screenPos = _mainCamera.WorldToScreenPoint(worldPos);
+                Vector3 worldPosition = _followTarget.position + _worldOffset;
+                Vector3 screenPosition = _mainCamera.WorldToScreenPoint(worldPosition);
 
-                bool inFront = screenPos.z > 0f;
-                _uiTransform.position = screenPos;
+                bool inFront = screenPosition.z > 0f;
+                _uiTransform.position = screenPosition;
                 _nameTextUI.enabled = inFront && visibleByDistance;
             }
-
-            // 3D text mode
+            
             if (_nameText3D != null)
             {
                 _nameText3D.transform.position = _followTarget.position + _worldOffset;

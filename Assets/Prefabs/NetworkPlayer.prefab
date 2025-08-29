@@ -521,9 +521,9 @@ MonoBehaviour:
   syncInterval: 0
   movement: {fileID: 2857386664792363434}
   animation: {fileID: 4435983055046180687}
-  chat: {fileID: 609481088173345921}
-  data: {fileID: 5661259233872125021}
-  cameraController: {fileID: 0}
+  _chat: {fileID: 609481088173345921}
+  _data: {fileID: 5661259233872125021}
+  _cameraController: {fileID: 1862182533814205943}
 --- !u!114 &2857386664792363434
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -558,7 +558,6 @@ MonoBehaviour:
   syncInterval: 0
   _playerMovement: {fileID: 2857386664792363434}
   _animator: {fileID: 9106529832064187545}
-  _runParameter: IsRunning
 --- !u!114 &609481088173345921
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -672,30 +671,11 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7023ee2d258203d469adf14eb7b239ae, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  syncDirection: 0
+  syncMode: 0
+  syncInterval: 0
   injectOnStart: 1
   injectOnStartLocalPlayer: 0
-  _injectComponents:
-  - {fileID: 2367683760772689573}
-  - {fileID: 8498914591898019854}
-  - {fileID: 3985526854195829700}
-  - {fileID: 2857386664792363434}
-  - {fileID: 4435983055046180687}
-  - {fileID: 609481088173345921}
-  - {fileID: 5661259233872125021}
-  - {fileID: 1862182533814205943}
-  - {fileID: 831693918236556047}
-  - {fileID: 6038114493597060354}
-  - {fileID: 6420806563776317042}
-  - {fileID: 3052086373022240478}
-  - {fileID: 6693742566960794053}
-  _injectNetworkComponents:
-  - {fileID: 8498914591898019854}
-  - {fileID: 3985526854195829700}
-  - {fileID: 4435983055046180687}
-  - {fileID: 609481088173345921}
-  - {fileID: 5661259233872125021}
-  - {fileID: 1862182533814205943}
-  - {fileID: 831693918236556047}
 --- !u!1 &8383542708218764452
 GameObject:
   m_ObjectHideFlags: 0
