@@ -1,9 +1,9 @@
 ﻿using Network.Events;
 using Network.Interfaces;
-using Network.Services;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using Zenject;
 
 public class ChatUI : MonoBehaviour
 {
@@ -12,7 +12,7 @@ public class ChatUI : MonoBehaviour
     [SerializeField] private TMP_InputField chatInput;
     [SerializeField] private ScrollRect chatScrollRect;
     [SerializeField] private GameObject chatPanel;
-    [SerializeField] private int maxMessages = 20;
+    [SerializeField] private int maxMessages = 5;
     [SerializeField] private int maxMessageLength = 128;
 
     [Header("Colors")]
@@ -21,6 +21,7 @@ public class ChatUI : MonoBehaviour
     [SerializeField] private Color errorMessageColor = Color.red;
 
     private IMessageBroker _messageBroker;
+    [Inject] private INetworkManager _networkManager;
     private bool _isChatInputActive = false;
     private RectTransform _contentRect;
 
@@ -164,6 +165,11 @@ public class ChatUI : MonoBehaviour
         _messageBroker.Subscribe<PlayerDisconnectedEvent>(OnPlayerDisconnected);
     }
 
+    private void OnChatMessageSent(ChatMessageSentEvent e)
+    {
+        AddMessage(e.Message);
+    }
+
     public void AddMessage(string message, Color? color = null)
     {
         if (string.IsNullOrEmpty(message)) return;
@@ -188,9 +194,9 @@ public class ChatUI : MonoBehaviour
         AddMessage($"System: {message}", systemMessageColor);
     }
 
-    public void AddErrorMessage(string message)
+    public void AddErrorMessage(string message, int eErrorCode)
     {
-        AddMessage($"Error: {message}", errorMessageColor);
+        AddMessage($"Error: {message} ({eErrorCode})", errorMessageColor);
     }
 
     public void ToggleChatInput(bool? forceState = null)
@@ -215,8 +221,7 @@ public class ChatUI : MonoBehaviour
         if (string.IsNullOrEmpty(message)) return;
 
         // Send chat message through network
-        var networkManager = ServiceLocator.Get<INetworkManager>();
-        networkManager.SendChatMessage(message);
+        _networkManager?.SendChatMessage(message);
         
         chatInput.text = "";
         ToggleChatInput(false);
@@ -248,15 +253,10 @@ public class ChatUI : MonoBehaviour
     {
         AddMessage(e.FormattedMessage);
     }
-
-    private void OnChatMessageSent(ChatMessageSentEvent e)
-    {
-        AddMessage(e.Message, Color.gray); // Dim sent messages
-    }
-
+    
     private void OnChatError(ChatErrorEvent e)
     {
-        AddErrorMessage(e.ErrorMessage);
+        AddErrorMessage(e.ErrorMessage, e.ErrorCode);
     }
 
     private void OnPlayerConnected(PlayerConnectedEvent e)
@@ -267,16 +267,6 @@ public class ChatUI : MonoBehaviour
     private void OnPlayerDisconnected(PlayerDisconnectedEvent e)
     {
         AddSystemMessage($"Player {e.ConnectionId} left the game");
-    }
-
-    public void ClearChat()
-    {
-        chatDisplay.text = "";
-    }
-
-    public void SetVisible(bool visible)
-    {
-        chatPanel.SetActive(visible);
     }
 
     private void Update()
@@ -293,7 +283,8 @@ public class ChatUI : MonoBehaviour
         if (_messageBroker != null)
         {
             _messageBroker.Unsubscribe<ChatMessageReceivedEvent>(OnChatMessageReceived);
-            _messageBroker.Unsubscribe<ChatMessageSentEvent>(OnChatMessageSent);
+            // Убираем отписку от ChatMessageSentEvent
+            // _messageBroker.Unsubscribe<ChatMessageSentEvent>(OnChatMessageSent);
             _messageBroker.Unsubscribe<ChatErrorEvent>(OnChatError);
             _messageBroker.Unsubscribe<PlayerConnectedEvent>(OnPlayerConnected);
             _messageBroker.Unsubscribe<PlayerDisconnectedEvent>(OnPlayerDisconnected);

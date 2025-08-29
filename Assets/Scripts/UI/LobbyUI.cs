@@ -1,5 +1,5 @@
 ﻿using Network.Events;
-using Network.Services;
+using Network.Interfaces;
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
@@ -10,7 +10,6 @@ public class LobbyUI : MonoBehaviour
     [SerializeField] private Button hostButton;
     [SerializeField] private Button clientButton;
     [SerializeField] private Button quitButton;
-    [SerializeField] private TMP_Text playerCountText;
     [SerializeField] private TMP_InputField nicknameInput;
 
     public System.Action OnHostButtonClick;
@@ -25,16 +24,16 @@ public class LobbyUI : MonoBehaviour
         _messageBroker = messageBroker;
         
         SetupUI();
-        RegisterEventHandlers();
-        
-        UpdatePlayerCount(0, _maxPlayers);
     }
 
     private void SetupUI()
     {
-        hostButton.onClick.AddListener(() => OnHostButtonClick?.Invoke());
-        clientButton.onClick.AddListener(() => OnClientButtonClick?.Invoke());
-        quitButton.onClick.AddListener(QuitGame);
+        if (hostButton != null)
+            hostButton.onClick.AddListener(() => OnHostButtonClick?.Invoke());
+        if (clientButton != null)
+            clientButton.onClick.AddListener(() => OnClientButtonClick?.Invoke());
+        if (quitButton != null)
+            quitButton.onClick.AddListener(QuitGame);
         
         // Загрузка и сохранение ника (если поле присвоено в инспекторе)
         if (nicknameInput != null)
@@ -44,37 +43,20 @@ public class LobbyUI : MonoBehaviour
         }
 
         // Add keyboard navigation
-        hostButton.onClick.AddListener(() => Debug.Log("Host game started"));
-        clientButton.onClick.AddListener(() => Debug.Log("Client mode selected"));
+        if (hostButton != null)
+            hostButton.onClick.AddListener(() => Debug.Log("Host game started"));
+        if (clientButton != null)
+            clientButton.onClick.AddListener(() => Debug.Log("Client mode selected"));
     }
 
     private void RegisterEventHandlers()
     {
-        _messageBroker.Subscribe<PlayerConnectedEvent>(OnPlayerConnected);
-        _messageBroker.Subscribe<PlayerDisconnectedEvent>(OnPlayerDisconnected);
-    }
-
-    public void UpdatePlayerCount(int current, int max)
-    {
-        _currentPlayers = current;
-        _maxPlayers = max;
-        playerCountText.text = $"Players: {current}/{max}";
+        if (_messageBroker == null)
+        {
+            Debug.LogError("LobbyUI: _messageBroker is null in RegisterEventHandlers");
+            return;
+        }
         
-        // Update button interactivity
-        hostButton.interactable = current < max;
-        clientButton.interactable = current < max;
-    }
-
-    private void OnPlayerConnected(PlayerConnectedEvent e)
-    {
-        _currentPlayers++;
-        UpdatePlayerCount(_currentPlayers, _maxPlayers);
-    }
-
-    private void OnPlayerDisconnected(PlayerDisconnectedEvent e)
-    {
-        _currentPlayers = Mathf.Max(0, _currentPlayers - 1);
-        UpdatePlayerCount(_currentPlayers, _maxPlayers);
     }
 
     private void QuitGame()
@@ -88,23 +70,23 @@ public class LobbyUI : MonoBehaviour
 
     public void SetInteractable(bool interactable)
     {
-        hostButton.interactable = interactable && _currentPlayers < _maxPlayers;
-        clientButton.interactable = interactable && _currentPlayers < _maxPlayers;
-        quitButton.interactable = interactable;
+        if (hostButton != null)
+            hostButton.interactable = interactable && _currentPlayers < _maxPlayers;
+        if (clientButton != null)
+            clientButton.interactable = interactable && _currentPlayers < _maxPlayers;
+        if (quitButton != null)
+            quitButton.interactable = interactable;
     }
 
     private void OnDestroy()
     {
-        if (_messageBroker != null)
-        {
-            _messageBroker.Unsubscribe<PlayerConnectedEvent>(OnPlayerConnected);
-            _messageBroker.Unsubscribe<PlayerDisconnectedEvent>(OnPlayerDisconnected);
-        }
-        
         // Cleanup button events
-        hostButton.onClick.RemoveAllListeners();
-        clientButton.onClick.RemoveAllListeners();
-        quitButton.onClick.RemoveAllListeners();
+        if (hostButton != null)
+            hostButton.onClick.RemoveAllListeners();
+        if (clientButton != null)
+            clientButton.onClick.RemoveAllListeners();
+        if (quitButton != null)
+            quitButton.onClick.RemoveAllListeners();
         if (nicknameInput != null)
         {
             nicknameInput.onEndEdit.RemoveAllListeners();

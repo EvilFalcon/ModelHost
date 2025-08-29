@@ -5,53 +5,50 @@ namespace Entities.Player.Components
 {
     public class PlayerMovement : MonoBehaviour
     {
-        [Header("Movement Settings")] [SerializeField]
-        [FormerlySerializedAs("movementSpeed")] private float _movementSpeed = 5.0f;
-
-        [SerializeField, FormerlySerializedAs("jumpForce")] private float _jumpForce = 8.0f;
-        [SerializeField, FormerlySerializedAs("gravityMultiplier")] private float _gravityMultiplier = 2.0f;
-
-        [SerializeField, FormerlySerializedAs("characterController")] private CharacterController _characterController;
+        [Header("Movement Settings")] 
+        [SerializeField] private float _movementSpeed = 5.0f;
         [SerializeField] private float _sprintMultiplier = 1.5f;
-        [SerializeField] private float _rotationSpeed = 12f;
         [SerializeField] private float _acceleration = 12f;
         [SerializeField] private Transform _cameraTransform;
 
+        [Header("Minecraft-style Settings")]
+        [SerializeField] private float _gravityMultiplier = 2.0f;
+
+        private CharacterController _characterController;
         private Vector3 _velocity;
         private Vector3 _currentHorizontalVelocity;
-        private bool _isGrounded;
         private float _gravity;
+        private bool _isInitialized = false;
 
-        public void Initialize(float speed, float jump, float gravityMult)
+        private void Awake()
         {
-            _movementSpeed = speed;
-            _jumpForce = jump;
-            _gravityMultiplier = gravityMult;
-            _gravity = Physics.gravity.y * _gravityMultiplier;
+            Initialize();
+        }
 
+        public void Initialize()
+        {
+            if (_isInitialized) return;
+
+            _characterController = GetComponent<CharacterController>();
             if (_characterController == null)
             {
-                Debug.LogError("CharacterController not found!");
+                Debug.LogError("PlayerMovement: CharacterController not found!");
+                return;
             }
+
+            _gravity = GameConstants.Player.DEFAULT_GRAVITY * _gravityMultiplier;
+            _isInitialized = true;
+
+            Debug.Log("PlayerMovement initialized successfully");
         }
 
         public void HandleMovementInput()
         {
-            CheckGrounded();
+            if (!_isInitialized) return;
+
             ProcessHorizontalMovement();
-            ProcessJump();
             ApplyGravity();
             MoveCharacter();
-        }
-
-        private void CheckGrounded()
-        {
-            _isGrounded = _characterController.isGrounded;
-
-            if (_isGrounded && _velocity.y < 0)
-            {
-                _velocity.y = -0.5f;
-            }
         }
 
         private void ProcessHorizontalMovement()
@@ -62,15 +59,21 @@ namespace Entities.Player.Components
             Vector3 input = new Vector3(inputX, 0f, inputZ);
             if (input.sqrMagnitude > 1f) input.Normalize();
 
-            // Camera-relative vectors
+            // Minecraft-style: движение относительно камеры
             Vector3 camForward = Vector3.forward;
             Vector3 camRight = Vector3.right;
+
             if (_cameraTransform != null)
             {
-                camForward = _cameraTransform.forward; camForward.y = 0f; camForward.Normalize();
-                camRight = _cameraTransform.right; camRight.y = 0f; camRight.Normalize();
+                camForward = _cameraTransform.forward;
+                camForward.y = 0f;
+                camForward.Normalize();
+                camRight = _cameraTransform.right;
+                camRight.y = 0f;
+                camRight.Normalize();
             }
 
+            // Движение в направлении камеры
             Vector3 desiredMove = camForward * input.z + camRight * input.x;
             float speed = _movementSpeed * (Input.GetKey(KeyCode.LeftShift) ? _sprintMultiplier : 1f);
             Vector3 targetVelocity = desiredMove * speed;
@@ -83,19 +86,8 @@ namespace Entities.Player.Components
 
             _characterController.Move(_currentHorizontalVelocity * Time.deltaTime);
 
-            if (desiredMove.sqrMagnitude > 0.01f)
-            {
-                Quaternion targetRotation = Quaternion.LookRotation(desiredMove, Vector3.up);
-                transform.rotation = Quaternion.Slerp(transform.rotation, targetRotation, _rotationSpeed * Time.deltaTime);
-            }
-        }
-
-        private void ProcessJump()
-        {
-            if (Input.GetButtonDown(GameConstants.Input.JUMP_BUTTON) && _isGrounded)
-            {
-                _velocity.y = Mathf.Sqrt(_jumpForce * -2f * _gravity);
-            }
+            // Minecraft-style: персонаж НЕ поворачивается в направлении движения
+            // Поворот происходит только через камеру
         }
 
         private void ApplyGravity()
@@ -110,11 +102,22 @@ namespace Entities.Player.Components
 
         public bool IsMoving()
         {
+            // Проверяем текущую горизонтальную скорость
+            return _currentHorizontalVelocity.magnitude > 0.1f;
+        }
+
+        // Альтернативный метод для проверки ввода
+        public bool HasInput()
+        {
             float horizontal = Input.GetAxis(GameConstants.Input.HORIZONTAL_AXIS);
             float vertical = Input.GetAxis(GameConstants.Input.VERTICAL_AXIS);
             return new Vector3(horizontal, 0, vertical).magnitude > 0.1f;
         }
 
-        public bool IsGrounded => _isGrounded;
+        // Метод для получения направления движения (для анимации)
+        public Vector3 GetMovementDirection()
+        {
+            return _currentHorizontalVelocity.normalized;
+        }
     }
 }

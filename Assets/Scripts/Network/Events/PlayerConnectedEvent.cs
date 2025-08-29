@@ -4,13 +4,13 @@ namespace Network.Events
 {
     public class PlayerConnectedEvent : IMessage
     {
-        public int ConnectionId { get; }
-        public string PlayerName { get; }
-    
-        public PlayerConnectedEvent(int connectionId, string playerName)
+        public PlayerConnectedEvent(string playerName, int connectionId)
         {
-            ConnectionId = connectionId;
             PlayerName = playerName;
+            ConnectionId = connectionId;
         }
+
+        public string PlayerName { get; }
+        public int ConnectionId { get; }
     }
 }

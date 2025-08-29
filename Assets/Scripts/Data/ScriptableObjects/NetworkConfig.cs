@@ -1,7 +1,7 @@
 ﻿using UnityEngine;
 
 [CreateAssetMenu(menuName = "Network/Network Config")]
-public class NetworkConfig : ScriptableObject
+public class NetworkConfig : ScriptableObject,INetworkConfig
 {
     [Header("Connection Settings")]
     [SerializeField] private string serverAddress = "localhost";

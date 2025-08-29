@@ -6,11 +6,6 @@ namespace Network.Events
 
     public class ChatMessageEvent : IMessage
     {
-        public string Message { get; }
-        public string Sender { get; }
-        public DateTime Timestamp { get; }
-        public int Channel { get; }
-    
         public ChatMessageEvent(string message, string sender = "", int channel = 0)
         {
             Message = message ?? throw new ArgumentNullException(nameof(message));
@@ -18,5 +13,10 @@ namespace Network.Events
             Timestamp = DateTime.Now;
             Channel = channel;
         }
+
+        public string Message { get; }
+        public string Sender { get; }
+        public DateTime Timestamp { get; }
+        public int Channel { get; }
     }
 }

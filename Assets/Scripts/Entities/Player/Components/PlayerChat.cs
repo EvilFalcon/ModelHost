@@ -1,104 +1,98 @@
 ﻿using Mirror;
 using Network.Events;
-using Network.Services;
+using Network.Interfaces;
 using UnityEngine;
 
-public class PlayerChat : NetworkBehaviour
+namespace Entities.Player.Components
 {
-    [Header("Chat Settings")]
-    [SerializeField] private int maxMessageLength = 100;
-    [SerializeField] private float messageCooldown = 0.5f;
-
-    private string playerName;
-    private float lastMessageTime;
-    private IMessageBroker messageBroker;
-
-    public override void OnStartClient()
+    public class PlayerChat : NetworkBehaviour
     {
-        // Ensure broker/name even if Initialize(...) wasn't called
-        if (messageBroker == null)
-            messageBroker = ServiceLocator.Get<IMessageBroker>();
+        [Header("Chat Settings")] [SerializeField]
+        private int _maxMessageLength = 100;
+        
+        
+        [SerializeField] private float _messageCooldown = 0.5f;
 
-        if (string.IsNullOrWhiteSpace(playerName))
+        private string _playerName;
+        private float _lastMessageTime;
+        private IMessageBroker _messageBroker;
+        
+        public void Constructor(IMessageBroker messageBroker)
         {
-            if (TryGetComponent<Entities.Player.Components.PlayerData>(out var data))
+            _messageBroker = messageBroker;
+        }
+
+        public override void OnStartClient()
+        {
+
+            if (string.IsNullOrWhiteSpace(_playerName))
             {
-                playerName = data.GetPlayerName();
+                if (TryGetComponent<Entities.Player.Components.PlayerData>(out var data))
+                {
+                    _playerName = data.GetPlayerName();
+                }
+            }
+
+            _lastMessageTime = -_messageCooldown;
+            
+        }
+
+        public bool ValidateMessage(string message)
+        {
+
+            if (string.IsNullOrEmpty(message))
+            {
+                _messageBroker?.Publish(new ChatErrorEvent("Message cannot be empty", 3001));
+                return false;
+            }
+
+            if (message.Length > _maxMessageLength)
+            {
+                _messageBroker?.Publish(new ChatErrorEvent($"Message too long (max {_maxMessageLength} chars)", 3002));
+                return false;
+            }
+
+            if (Time.time - _lastMessageTime < _messageCooldown)
+            {
+                _messageBroker?.Publish(new ChatErrorEvent("Message cooldown active", 3003));
+                return false;
+            }
+
+            return true;
+        }
+
+        public void HandleOutgoingMessage(string message)
+        {
+            if (!ValidateMessage(message)) return;
+
+            _lastMessageTime = Time.time;
+            string formattedMessage = $"{_playerName}: {message}";
+
+            CmdBroadcastMessage(formattedMessage);
+            // Убираем отправку ChatMessageSentEvent чтобы избежать дублирования
+             //_messageBroker?.Publish(new ChatMessageSentEvent(formattedMessage));
+        }
+
+        public void HandleIncomingMessage(string formattedMessage)
+        {
+            _messageBroker?.Publish(new ChatMessageReceivedEvent(formattedMessage));
+        }
+
+        [Command]
+        private void CmdBroadcastMessage(string formattedMessage)
+        {
+            if (isServer)
+            {
+                RpcReceiveMessage(formattedMessage);
+                _messageBroker?.Publish(new ChatMessageBroadcastEvent(formattedMessage));
             }
         }
 
-        lastMessageTime = -messageCooldown;
-    }
-
-    public void Initialize(int connectionId, string name)
-    {
-        playerName = name;
-        messageBroker = ServiceLocator.Get<IMessageBroker>();
-        lastMessageTime = -messageCooldown;
-    }
-
-    public bool ValidateMessage(string message)
-    {
-        if (messageBroker == null)
-            messageBroker = ServiceLocator.Get<IMessageBroker>();
-
-        if (string.IsNullOrEmpty(message))
+        [ClientRpc]
+        private void RpcReceiveMessage(string formattedMessage)
         {
-            messageBroker?.Publish(new ChatErrorEvent("Message cannot be empty", 3001));
-            return false;
+            Debug.Log(" RpcReceiveMessage " + formattedMessage);
+            HandleIncomingMessage(formattedMessage);
         }
-
-        if (message.Length > maxMessageLength)
-        {
-            messageBroker?.Publish(new ChatErrorEvent($"Message too long (max {maxMessageLength} chars)", 3002));
-            return false;
-        }
-
-        if (Time.time - lastMessageTime < messageCooldown)
-        {
-            messageBroker?.Publish(new ChatErrorEvent("Message cooldown active", 3003));
-            return false;
-        }
-
-        return true;
-    }
-
-    public void HandleOutgoingMessage(string message)
-    {
-        if (messageBroker == null)
-            messageBroker = ServiceLocator.Get<IMessageBroker>();
-
-        if (!ValidateMessage(message)) return;
-
-        lastMessageTime = Time.time;
-        string formattedMessage = $"{playerName}: {message}";
-        
-        CmdBroadcastMessage(formattedMessage);
-        messageBroker?.Publish(new ChatMessageSentEvent(formattedMessage));
-    }
-
-    public void HandleIncomingMessage(string formattedMessage)
-    {
-        if (messageBroker == null)
-            messageBroker = ServiceLocator.Get<IMessageBroker>();
-
-        messageBroker?.Publish(new ChatMessageReceivedEvent(formattedMessage));
-    }
-
-    [Command]
-    private void CmdBroadcastMessage(string formattedMessage)
-    {
-        if (isServer)
-        {
-            RpcReceiveMessage(formattedMessage);
-            messageBroker?.Publish(new ChatMessageBroadcastEvent(formattedMessage));
-        }
-    }
-
-    [ClientRpc]
-    private void RpcReceiveMessage(string formattedMessage)
-    {
-        Debug.Log(formattedMessage);
-        HandleIncomingMessage(formattedMessage);
     }
 }

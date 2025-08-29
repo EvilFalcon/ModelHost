@@ -1,5 +1,6 @@
 ﻿using Data.Constants;
 using Network.Events;
+using Network.Interfaces;
 using Network.Services;
 using UnityEngine;
 using UnityEngine.UI;
@@ -128,7 +129,7 @@ public class ConnectionUI : MonoBehaviour
     public void ShowError(string errorMessage)
     {
         UpdateStatus($"Error: {errorMessage}");
-        //connectionErrorPanel.SetActive(true);
+        connectionErrorPanel.SetActive(true);
 
         // Auto-hide error after 3 seconds
         CancelInvoke(nameof(HideError));
@@ -137,7 +138,7 @@ public class ConnectionUI : MonoBehaviour
 
     private void HideError()
     {
-       /// connectionErrorPanel.SetActive(false);
+        connectionErrorPanel.SetActive(false);
     }
 
     public void SetInteractable(bool interactable)

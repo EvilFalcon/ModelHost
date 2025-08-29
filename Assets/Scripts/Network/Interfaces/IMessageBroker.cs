@@ -1,6 +1,7 @@
 ﻿using System;
+using Network.Services;
 
-namespace Network.Services
+namespace Network.Interfaces
 {
     public interface IMessageBroker
     {

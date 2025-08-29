@@ -1,19 +1,19 @@
 ﻿using System;
 using Data.ScriptableObjects;
-using Entities.Player.Factories;
 using Mirror;
 using Network.Events;
 using Network.Interfaces;
 using UnityEngine;
+using Zenject;
 
 namespace Network.Services
 {
     public class NetworkManagerService : MonoBehaviour, INetworkManager
     {
-        private NetworkConfig _networkConfig;
-        private PrefabsCollection _prefabsCollection;
-        private IMessageBroker messageBroker;
-        private IPlayerFactory playerFactory;
+        [SerializeField] private CustomNetworkManager _networkManager;
+        private INetworkConfig _networkConfig;
+        private IPrefabsCollection _prefabsCollection;
+        private IMessageBroker _messageBroker;
 
         public bool IsServerActive => NetworkServer.active;
         public bool IsClientConnected => NetworkClient.isConnected;
@@ -24,26 +24,50 @@ namespace Network.Services
         public event Action<PlayerConnectedEvent> OnPlayerConnected;
         public event Action<PlayerDisconnectedEvent> OnPlayerDisconnected;
 
-        public void Configure(NetworkConfig networkConfig, PrefabsCollection prefabsCollection, IMessageBroker messageBroker, IPlayerFactory playerFactory)
+        [Inject]
+        private void Construct(INetworkConfig networkConfig, IPrefabsCollection prefabsCollection, IMessageBroker messageBroker)
         {
             _networkConfig = networkConfig;
             _prefabsCollection = prefabsCollection;
-            this.messageBroker = messageBroker;
-            this.playerFactory = playerFactory;
+            _messageBroker = messageBroker;
         }
 
         public void Initialize()
         {
-            ConfigureNetworkSettings();
+            if (!ConfigureNetworkSettings())
+            {
+                _messageBroker?.Publish(new NetworkErrorEvent("NetworkManager not found in scene", 1100, true));
+                Debug.LogError("Mirror NetworkManager.singleton is null. Please add and configure NetworkManager in the scene.");
+                return;
+            }
 
             RegisterPrefabs();
         }
 
-        private void ConfigureNetworkSettings()
+        private bool ConfigureNetworkSettings()
         {
-            NetworkManager.singleton.networkAddress = _networkConfig.ServerAddress;
-            NetworkManager.singleton.maxConnections = _networkConfig.MaxConnections;
-            NetworkManager.singleton.playerPrefab = _prefabsCollection.PlayerPrefab;
+            if (_networkManager == null)
+            {
+                return false;
+            }
+
+            _networkManager.networkAddress = _networkConfig.ServerAddress;
+            _networkManager.maxConnections = _networkConfig.MaxConnections;
+            
+            // Проверяем, используем ли мы CustomNetworkManager
+            if (NetworkManager.singleton is CustomNetworkManager customManager)
+            {
+                Debug.Log("Using CustomNetworkManager for proper dependency injection");
+            }
+            else
+            {
+                Debug.LogWarning("Consider using CustomNetworkManager for proper dependency injection in Mirror-created objects");
+            }
+            
+            // Устанавливаем playerPrefab
+            _networkManager.playerPrefab = _prefabsCollection.PlayerPrefab;
+            
+            return true;
         }
 
         private void RegisterPrefabs()
@@ -61,12 +85,16 @@ namespace Network.Services
         {
             try
             {
+                if (NetworkManager.singleton == null)
+                {
+                    throw new InvalidOperationException("NetworkManager.singleton is null");
+                }
                 NetworkManager.singleton.StartHost();
-                messageBroker.Publish(new NetworkStatusEvent("Host started", true));
+                _messageBroker.Publish(new NetworkStatusEvent("Host started", true));
             }
             catch (Exception e)
             {
-                messageBroker.Publish(new NetworkErrorEvent($"Failed to start host: {e.Message}", 1001));
+                _messageBroker.Publish(new NetworkErrorEvent($"Failed to start host: {e.Message}", 1001));
             }
         }
 
@@ -74,71 +102,51 @@ namespace Network.Services
         {
             try
             {
+                if (NetworkManager.singleton == null)
+                {
+                    throw new InvalidOperationException("NetworkManager.singleton is null");
+                }
                 ApplyAddressAndPort(address);
                 Debug.Log($"Connecting to {NetworkManager.singleton.networkAddress} using transport {Transport.active?.GetType().Name}");
                 NetworkManager.singleton.StartClient();
                 // Покажем игровой UI сразу после старта клиента
-                messageBroker.Publish(new NetworkStatusEvent("Client started", true));
+                _messageBroker.Publish(new NetworkStatusEvent("Client started", true));
             }
             catch (Exception e)
             {
-                messageBroker.Publish(new NetworkErrorEvent($"Failed to start client: {e.Message}", 1002));
+                _messageBroker.Publish(new NetworkErrorEvent($"Failed to start client: {e.Message}", 1002));
             }
         }
 
         private void ApplyAddressAndPort(string address)
         {
-            if (string.IsNullOrWhiteSpace(address)) return;
-
-            string host = address;
-            int? port = null;
-
-            int colonIndex = address.LastIndexOf(':');
-
-            if (colonIndex > 0 && colonIndex < address.Length - 1)
+            if (string.IsNullOrEmpty(address))
             {
-                host = address.Substring(0, colonIndex);
-                string portStr = address.Substring(colonIndex + 1);
-
-                if (int.TryParse(portStr, out int parsed))
-                {
-                    port = parsed;
-                }
+                address = _networkConfig.ServerAddress;
             }
+
+            // Parse address:port format
+            string[] parts = address.Split(':');
+            string host = parts[0];
+            int port = parts.Length > 1 ? int.Parse(parts[1]) : _networkConfig.ServerPort;
 
             NetworkManager.singleton.networkAddress = host;
-
-            if (port.HasValue)
-            {
-                TrySetTransportPort(port.Value);
-            }
+            SetTransportPort(port);
         }
 
-        private void TrySetTransportPort(int port)
+        private void SetTransportPort(int port)
         {
             var transport = Transport.active;
-            if (transport == null) return;
+            if (transport == null)
+            {
+                Debug.LogWarning("No active transport found");
+                return;
+            }
 
             var type = transport.GetType();
 
-            // Try property "Port" (e.g., KCP)
-            var prop = type.GetProperty("Port");
-
-            if (prop != null && prop.CanWrite)
-            {
-                try
-                {
-                    prop.SetValue(transport, Convert.ChangeType(port, prop.PropertyType));
-                    return;
-                }
-                catch
-                {
-                }
-            }
-
-            // Try field "Port"
+            // Try field "Port" (e.g., Telepathy)
             var fieldUpper = type.GetField("Port");
-
             if (fieldUpper != null)
             {
                 try
@@ -173,12 +181,16 @@ namespace Network.Services
         {
             try
             {
+                if (NetworkManager.singleton == null)
+                {
+                    throw new InvalidOperationException("NetworkManager.singleton is null");
+                }
                 NetworkManager.singleton.StartServer();
-                messageBroker.Publish(new NetworkStatusEvent("Server started"));
+                _messageBroker.Publish(new NetworkStatusEvent("Server started"));
             }
             catch (Exception e)
             {
-                messageBroker.Publish(new NetworkErrorEvent($"Failed to start server: {e.Message}", 1003));
+                _messageBroker.Publish(new NetworkErrorEvent($"Failed to start server: {e.Message}", 1003));
             }
         }
 
@@ -198,19 +210,13 @@ namespace Network.Services
         {
             if (string.IsNullOrWhiteSpace(message))
             {
-                messageBroker?.Publish(new NetworkErrorEvent("Message cannot be empty", 2001));
-                return;
-            }
-
-            if (_networkConfig != null && message.Length > _networkConfig.MaxChatMessageLength)
-            {
-                messageBroker?.Publish(new NetworkErrorEvent($"Message too long (max {_networkConfig.MaxChatMessageLength} chars)", 2002));
+                _messageBroker?.Publish(new NetworkErrorEvent("Message cannot be empty", 2001));
                 return;
             }
 
             if (!NetworkClient.isConnected)
             {
-                messageBroker?.Publish(new NetworkErrorEvent("Not connected", 2003));
+                _messageBroker?.Publish(new NetworkErrorEvent("Not connected", 2003));
                 return;
             }
 
@@ -218,31 +224,20 @@ namespace Network.Services
 
             if (identity == null)
             {
-                messageBroker?.Publish(new NetworkErrorEvent("Local player not spawned", 2004));
+                _messageBroker?.Publish(new NetworkErrorEvent("Local player not spawned", 2004));
                 return;
             }
 
-            var controller = identity.GetComponent<Entities.Player.Components.PlayerNetworkController>();
+            var playerChat = identity.GetComponent<Entities.Player.Components.PlayerChat>();
 
-            if (controller == null)
+            if (playerChat == null)
             {
-                messageBroker?.Publish(new NetworkErrorEvent("Player controller not found", 2005));
+                _messageBroker?.Publish(new NetworkErrorEvent("Player chat component not found", 2005));
                 return;
             }
 
-            controller.CmdSendChatMessage(message);
-        }
-
-        private void HandleServerStarted()
-        {
-            OnServerStarted?.Invoke();
-            messageBroker.Publish(new NetworkStatusEvent("Server started successfully"));
-        }
-
-        private void HandleServerStopped()
-        {
-            OnServerStopped?.Invoke();
-            messageBroker.Publish(new NetworkStatusEvent("Server stopped"));
+            // Используем единую валидацию/кулдаун PlayerChat
+            playerChat.HandleOutgoingMessage(message);
         }
     }
 }

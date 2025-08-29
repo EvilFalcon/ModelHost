@@ -1,8 +1,7 @@
 ﻿using Network.Events;
 using Network.Interfaces;
-using Network.Services;
-using TMPro;
 using UnityEngine;
+using Zenject;
 
 namespace UI
 {
@@ -13,17 +12,16 @@ namespace UI
 
         [SerializeField] private ConnectionUI connectionUI;
         [SerializeField] private ChatUI chatUI;
-        [SerializeField] private GameObject loadingScreen;
-        [SerializeField] private TMP_Text statusText;
 
         private IMessageBroker _messageBroker;
         private INetworkManager _networkManager;
         public bool IsChatInputActive => chatUI != null && chatUI.IsChatInputActive;
 
-        public void Initialize(IMessageBroker messageBroker)
+        [Inject]
+        private void Construct(IMessageBroker messageBroker, INetworkManager networkManager)
         {
+            _networkManager = networkManager;
             _messageBroker = messageBroker;
-            _networkManager = ServiceLocator.Get<INetworkManager>();
 
             InitializeUIComponents();
             RegisterEventHandlers();
@@ -54,14 +52,12 @@ namespace UI
         private void StartHost()
         {
             HideAllUI();
-            ShowLoadingScreen("Starting host...");
             _networkManager.StartHost();
         }
 
         private void StartClient(string address)
         {
             HideAllUI();
-            ShowLoadingScreen($"Connecting to {address}...");
             _networkManager.StartClient(address);
         }
 
@@ -69,27 +65,18 @@ namespace UI
         {
             HideAllUI();
             lobbyUI.gameObject.SetActive(true);
-            UpdateStatus("Ready to play");
         }
 
         private void ShowConnectionUI()
         {
             HideAllUI();
             connectionUI.gameObject.SetActive(true);
-            UpdateStatus("Enter server address");
         }
 
         private void ShowGameUI()
         {
             HideAllUI();
             chatUI.gameObject.SetActive(true);
-            UpdateStatus("Connected to game");
-        }
-
-        private void ShowLoadingScreen(string message)
-        {
-            // loadingScreen.SetActive(true);
-            UpdateStatus(message);
         }
 
         private void HideAllUI()
@@ -97,20 +84,11 @@ namespace UI
             lobbyUI.gameObject.SetActive(false);
             connectionUI.gameObject.SetActive(false);
             chatUI.gameObject.SetActive(false);
-            // loadingScreen.SetActive(false);
-        }
-
-        private void UpdateStatus(string message)
-        {
-            if (statusText != null)
-                statusText.text = message;
         }
 
         // Event Handlers
         private void OnNetworkStatus(NetworkStatusEvent e)
         {
-            UpdateStatus(e.StatusMessage);
-
             if (e.IsConnected)
             {
                 ShowGameUI();
@@ -119,7 +97,6 @@ namespace UI
 
         private void OnNetworkError(NetworkErrorEvent e)
         {
-            UpdateStatus($"Error: {e.ErrorMessage}");
             ShowLobbyUI();
         }
 

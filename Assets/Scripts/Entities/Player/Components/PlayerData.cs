@@ -7,32 +7,12 @@ namespace Entities.Player.Components
     public class PlayerData : NetworkBehaviour
     {
         [SyncVar(hook = nameof(OnPlayerNameChanged))]
-        private string playerName;
-    
-        [SyncVar(hook = nameof(OnHealthChanged))]
-        private int currentHealth;
-    
-        [SyncVar(hook = nameof(OnScoreChanged))]
-        private int score;
-    
-        private int maxHealth;
+        private string _playerName;
         private bool isInitialized;
-        
-        public int Health => currentHealth;
-        public int Score => score;
-        public bool IsAlive => currentHealth > 0;
     
         public event System.Action<string> OnNameChangedEvent;
         public event System.Action<int> OnHealthChangedEvent;
         public event System.Action<int> OnScoreChangedEvent;
-    
-        public void Initialize( string name = "Player", int health = 100)
-        {
-            maxHealth = health;
-            currentHealth = maxHealth;
-            score = 0;
-            isInitialized = true;
-        }
     
         [Server]
         public void SetPlayerName(string newName)
@@ -40,15 +20,14 @@ namespace Entities.Player.Components
             if (string.IsNullOrEmpty(newName) || newName.Length > NetworkConstants.MAX_USERNAME_LENGTH)
                 return;
             
-            playerName = newName;
+            _playerName = newName;
         }
 
         public string GetPlayerName()
         {
-            return playerName;
+            return _playerName;
         }
         
-    
         private void OnPlayerNameChanged(string oldName, string newName)
         {
             OnNameChangedEvent?.Invoke(newName);
@@ -65,14 +44,6 @@ namespace Entities.Player.Components
         {
             OnScoreChangedEvent?.Invoke(newScore);
             Debug.Log($"Score changed: {oldScore} -> {newScore}");
-        }
-    
-        public override void OnStartLocalPlayer()
-        {
-            if (isInitialized)
-            {
-                Debug.Log($"Local player started: {playerName}");
-            }
         }
     
         private void OnDestroy()
